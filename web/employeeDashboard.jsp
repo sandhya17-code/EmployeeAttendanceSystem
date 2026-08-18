@@ -1,13 +1,61 @@
-<%--
-    Document   : empDashboard
-    Created on : Aug 7, 2026, 8:45:39 PM
-    Author     : Kanaka Jadhav
---%>
 
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
 <%@ page import="com.nimbus.admin.model.Employee" %>
+<%@ page import="com.nimbus.admin.dao.DashboardDAO" %>
 
-<%
+<%   // fetch real no. from database( total employees,absent,present,late,half day)
+    DashboardDAO dashboardDAO = new DashboardDAO();
+
+    int totalEmployees = dashboardDAO.getTotalEmployees();
+    int presentToday = dashboardDAO.getPresentToday();
+    int absentToday = dashboardDAO.getAbsentToday();
+    int lateToday = dashboardDAO.getLateToday();
+    int halfDayToday = dashboardDAO.getHalfDayToday();
+
+    int lateHalfDay = lateToday + halfDayToday;
+
+    
+   //making pie chart dynamic
+    int chartTotal =
+            presentToday
+            + absentToday
+            + lateToday
+            + halfDayToday;
+
+    double presentAngle = 0;
+    double absentAngle = 0;
+    double lateAngle = 0;
+    double halfDayAngle = 0;
+
+    if (chartTotal > 0) {
+
+        presentAngle =
+                (presentToday * 360.0) / chartTotal;
+
+        absentAngle =
+                (absentToday * 360.0) / chartTotal;
+
+        lateAngle =
+                (lateToday * 360.0) / chartTotal;
+
+        halfDayAngle =
+                (halfDayToday * 360.0) / chartTotal;
+    }
+
+    double presentEnd = presentAngle;
+    double absentEnd = presentEnd + absentAngle;
+    double lateEnd = absentEnd + lateAngle;
+    
+    //attendance weekly trend (fetching four previous weeks) 
+    double[] weeklyAttendance =
+            dashboardDAO.getLastFourCompletedWeeks();
+
+    double week1 = weeklyAttendance[0];
+    double week2 = weeklyAttendance[1];
+    double week3 = weeklyAttendance[2];
+    double week4 = weeklyAttendance[3];
+
+
     // Get the logged-in employee from the session
     Employee employee =
         (Employee) session.getAttribute("employee");
@@ -18,6 +66,9 @@
         response.sendRedirect("login.html");
         return;
     }
+    
+    
+    
 %>
 
 <!DOCTYPE html>
@@ -78,273 +129,617 @@
             background-color: #c0392b;
         }
 
-        /* Main dashboard */
+        
 
-        .dashboard {
-            padding: 30px;
+        /* Collapsible Sidebar  */
+        .sidebar{
+            position: fixed;
+            top: 70px;
+            left: 0;
+            width:230px;
+            height: calc(100vh - 70px);
+            
+            background-color : #ffffff;
+            border-right: 1px solid #ddd;
+            padding: 25px 15px;
+            
+            transform: translate(-100%);
+            transition: transform 0.3s ease;
+            
+            z-index: 1000;
+            
+        }
+        /* Sidebar OPEN */
+
+        .sidebar.open {
+            transform: translateX(0);
         }
 
+        .sidebar-title{
+            font-size:13px;
+            color: #888;
+            
+            text-transform: uppercase;
+            margin-bottom:15px;
+            padding-left: 12px;
+        }
+        
+        
+        .sidebar a{
+            display: flex;
+            align-items: center;
+            gap:12px;
+            padding: 14px 12px;
+            
+            margin-bottom: 6px;
+            border-radius: 7px;
+            text-decoration: none;
+            color: #333;
+            font-size: 15px;
+            transition: 0.2s;
+        }
+        
+        .sidebar a:hover {
+        background-color: #f0f2f5;
+    }
+
+    
+         /* Menu Button */
+         .menu-button {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 27px;
+            cursor: pointer;
+            margin-right: 15px;
+            padding: 5px 8px;
+            }
+
+         .menu-button:hover {
+            opacity: 0.8;
+          }
+          
+          /* NAVBAR LEFT SECTION */
+
+            .navbar-left {
+                display: flex;
+                align-items: center;
+            }
+          
+         /* Main dashboard */
+        .dashboard {
+            margin-left: 0;
+            padding: 30px;
+            transition: margin-left 0.3s ease;
+        }
+        
+        /* Move dashboard when sidebar opens */
+        .dashboard.sidebar-open {
+             margin-left: 230px;
+            }
+            
         .welcome {
-            margin-bottom: 25px;
+            margin-bottom: 30px;
         }
 
         .welcome h1 {
             color: #222;
             margin-bottom: 8px;
+            font-size: 28px;
         }
 
         .welcome p {
             color: #666;
+        } 
+        @media (max-width: 1000px){
+            .sidebar{
+                width: 250px;
+            }
+            .dashboard{
+                margin-left : 190px;
+                padding: 25px;
+            }
+            .navbar {
+            padding: 0 20px;
+            }
         }
-
-        /* Employee information */
-
-        .employee-info {
-            background-color: white;
-
-            padding: 25px;
-
-            border-radius: 10px;
-
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
-
+        
+        
+        /* Summary  Cards */
+        
+        .summary-cards{
+            display: grid;
+            grid-template-columns: repeat(4,1fr);
+            gap: 20px;
             margin-bottom: 25px;
         }
-
-        .employee-info h2 {
-            margin-bottom: 20px;
-        }
-
-        .info-grid {
-            display: grid;
-
-            grid-template-columns: repeat(2, 1fr);
-
-            gap: 15px;
-        }
-
-        .info-box {
-            padding: 15px;
-
-            background-color: #f7f7f7;
-
-            border-radius: 5px;
-        }
-
-        .info-box strong {
-            display: block;
-            margin-bottom: 5px;
-        }
-
-        /* Dashboard cards */
-
-        .cards {
-            display: grid;
-
-            grid-template-columns:
-                repeat(auto-fit, minmax(200px, 1fr));
-
-            gap: 20px;
-        }
-
-        .card {
+        .summary-card{
             background-color: white;
-
-            padding: 25px;
-
+            padding:22px;
             border-radius: 10px;
-
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
-
-            text-decoration: none;
-
-            color: #222;
+            
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+            
+            border-left: 5px solid #333;
         }
-
-        .card:hover {
-            transform: translateY(-3px);
-        }
-
-        .card h3 {
-            margin-bottom: 10px;
-        }
-
-        .card p {
+        
+        .summary-card .card-title{
             color: #666;
             font-size: 14px;
+            margin-bottom: 10px;
+        }
+        
+        .summary-card .card-number{
+            font-size: 28px;
+            font-weight: bold;
+            color:#222;
+        }
+        .summary-card .card-subtext {
+            margin-top: 6px;
+            font-size: 13px;
+            color: #888;
+        }
+        
+        .summary-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .summary-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
+        }
+        
+        
+        /* chart section */
+        
+        .chart-section {
+         display: grid;
+         grid-template-columns: 1fr 1.4fr;
+         gap: 25px;
+         margin-bottom: 25px;
+        }
+
+        .chart-box {
+          background-color: white;
+          padding: 25px;
+          border-radius: 10px;
+
+          box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+        }
+
+        .chart-box h2 {
+          font-size: 18px;
+          color: #222;
+          margin-bottom: 5px;
+        }
+
+       .chart-box .chart-description {
+          color: #777;
+          font-size: 13px;
+          margin-bottom: 20px;
+         }
+ 
+         /* pie chart */
+         
+         .pie-chart{
+             width: 220px;
+             height: 220px;
+             
+             border-radius: 50%;
+             
+             margin: 20px auto;
+             
+             background: conic-gradient(
+                #4caf50 0deg <%= presentEnd %>deg,
+                #e74c3c <%= presentEnd %>deg <%= absentEnd %>deg,
+                #f1c40f <%= absentEnd %>deg <%= lateEnd %>deg,
+                #9b59b6 <%= lateEnd %>deg 360deg
+                );
+         }
+         .legend {
+           display: flex;
+           flex-direction: column;
+           gap: 8px;
+        }
+
+         .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+
+            font-size: 14px;
+}
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+        
+        /* LINE CHART */
+
+        .line-chart {
+            width: 100%;
+            height: 280px;
+            margin-top: 15px;
+        }
+
+        .line-chart svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            }
+
+        .grid-line {
+          stroke: #444;
+             stroke-width: 1;
+        }
+
+        .chart-line {
+             fill: none;
+            stroke: #4caf50;
+            stroke-width: 3;
+        }
+
+        .chart-point {
+            fill: #4caf50;
+            stroke: #ffffff;
+            stroke-width: 2;
+        }
+
+        .chart-value {
+            fill: #ffffff;
+            font-size: 12px;
+            text-anchor: middle;
+        }
+
+        .chart-week {
+            fill: #999;
+            font-size: 12px;
+            text-anchor: middle;
+            }
+          
+
+    
+        /*RESPONSIVE */
+        
+        @media (max-width: 1000px) {
+
+            .summary-cards {
+                    grid-template-columns: repeat(2, 1fr);
+                }
+
+            .chart-section {
+                     grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+
+            .summary-cards {
+                    grid-template-columns: 1fr;
+            }
         }
 
     </style>
-
 </head>
-
-
 <body>
 
     <!-- Navigation Bar -->
-
     <div class="navbar">
-
-        <h2>Employee Attendance System</h2>
-
+        <div class="navbar-left">
+            <button class="menu-button" onclick="toggleSidebar()">
+                 ☰
+            </button>
+                <h2>Employee Attendance System</h2>
+        </div> 
         <a href="LogoutServlet" class="logout-button">
             Logout
         </a>
 
     </div>
+    
+    <!-- SideBar -->
+       <div class="sidebar" id="sidebar">
+                <div class="sidebar-title">
+                    Employee Menu
+                </div>
+                
+            <a href="AttendanceServlet">
 
+                <h3>📅 Attendance</h3>
+            </a>
+                
+            <a href="#">
+
+                <h3>🏖  Leave</h3>
+            </a>
+                
+            <a href="#">
+
+                <h3>📝 Permission</h3>
+            </a>    
+                
+            <a href="ProfileServlet">
+
+                <h3>👤 My Profile</h3>
+            </a>      
+        </div>
 
     <!-- Dashboard -->
-
     <div class="dashboard">
-
         <!-- Welcome message -->
-
         <div class="welcome">
-
             <h1>
                 Welcome, <%= employee.getFullName() %>!
             </h1>
-
             <p>
-                Employee Dashboard
+                Here's today's attendance overview.
             </p>
-
         </div>
+            
+            <!-- Summary Cards -->
+            
+            <div class="summary-cards">
+                <div class="summary-card">
+                    <div class="card-title">
+                        👥 Total Employees
+                    </div>
+                    <div class="card-number">
+                         <%= totalEmployees %>
+                    </div>
 
-
-        <!-- Employee Information -->
-
-        <div class="employee-info">
-
-            <h2>My Profile</h2>
-
-            <div class="info-grid">
-
-                <div class="info-box">
-
-                    <strong>Employee Code</strong>
-
-                    <%= employee.getEmpCode() %>
-
+                    <div class="card-subtext">
+                      Active employees
+                    </div>
                 </div>
+                <div class="summary-card">
 
+                    <div class="card-title">
+                         🟢 Present Today
+                    </div>
 
-                <div class="info-box">
+                    <div class="card-number">
+                       <%= presentToday %>
+                    </div>
 
-                    <strong>Full Name</strong>
-
-                    <%= employee.getFullName() %>
-
+                    <div class="card-subtext">
+                         Employees present
+                    </div>
                 </div>
+                <div class="summary-card">
 
+                    <div class="card-title">
+                      🔴 Absent Today
+                    </div>
 
-                <div class="info-box">
+                    <div class="card-number">
+                         <%= absentToday %>
+                    </div>
 
-                    <strong>Email</strong>
+                    <div class="card-subtext">
+                         Employees absent
+                    </div>
 
-                    <%= employee.getEmail() %>
+                </div>              
+                <div class="summary-card">
 
-                </div>
+                    <div class="card-title">
+                        ⏰ Late / Half Day
+                    </div>
 
-
-                <div class="info-box">
-
-                    <strong>Designation</strong>
-
-                    <%= employee.getDesignation() %>
-
-                </div>
-
-
-                <div class="info-box">
-
-                    <strong>Role</strong>
-
-                    <%= employee.getRole() %>
-
-                </div>
-
-
-                <div class="info-box">
-
-                    <strong>Employment Status</strong>
-
-                    <%= employee.getEmploymentStatus() %>
-
+                    <div class="card-number">
+                        <%= lateHalfDay %>
+                    </div>
+                    
+                    <div class="card-subtext">
+                        <%= lateToday %> Late • <%= halfDayToday %> Half Day
+                    </div>
                 </div>
 
             </div>
+            
+            <!-- Charts -->
+            
+            <div class="chart-section">
+                <!-- pie chart -->
+                
+                <div class="chart-box">
+                    <h2>Today's Attendance</h2>
+                    <p class="chart-description">
+                        Attendance description for today
+                    </p>
+                    <div class="pie-chart"></div>
+                    <div class="legend">
 
-        </div>
+                        <div class="legend-item">
+                            <span class="legend-color"
+                                style="background:#4caf50;">
+                            </span>
+                        Present — <%= presentToday %>
+                        </div>  
+                        
+                        <div class="legend-item">
+                            <span class="legend-color"
+                                style="background:#e74c3c;">
+                            </span>
+                        Absent — <%= absentToday %>
+                        </div> 
+                       
+                        <div class="legend-item">
+                            <span class="legend-color"
+                                style="background:#f1c40f;">
+                            </span>
+
+                        Late — <%= lateToday  %>
+                        </div>
+
+                        <div class="legend-item">
+                            <span class="legend-color"
+                                style="background:#9b59b6;">
+                            </span>
+
+                        Half Day — <%= halfDayToday  %>
+                        </div>
+                    
+                    </div>
+                </div>    
+            
+            
+            <!-- Attendance trend -->
+                <div class="chart-box">
+                    <h2>Weekly Attendance Trend</h2>
+                    
+                    <p class="chart-description">
+                        Overall attendance percentage by week
+                    </p>
+                    
+                    <div class="line-chart">
+                        <%
+                            double week1Y = 230 - (week1 * 2);
+                            double week2Y = 230 - (week2 * 2);
+                            double week3Y = 230 - (week3 * 2);
+                            double week4Y = 230 - (week4 * 2);
+                        %>
+                        <svg viewBox="0 0 600 280">
+                        <!-- Horizontal Grid Lines -->
+                        
+                            <line x1="60" y1="30"
+                            x2="570" y2="30"
+                            class="grid-line"/>
+
+                            <line x1="60" y1="80"
+                            x2="570" y2="80"
+                            class="grid-line"/>
+
+                            <line x1="60" y1="130"
+                            x2="570" y2="130"
+                            class="grid-line"/>
+
+                            <line x1="60" y1="180"
+                            x2="570" y2="180"
+                            class="grid-line"/>
+
+                            <line x1="60" y1="230"
+                            x2="570" y2="230"
+                            class="grid-line"/>            
+                            
+                            
+                            <!-- Y axis labels -->
+
+                            <text x="45" y="35" class="chart-value">
+                                100%
+                            </text>
+
+                            <text x="45" y="85" class="chart-value">
+                                75%
+                            </text>
+
+                            <text x="45" y="135" class="chart-value">
+                                50%
+                            </text>
+
+                            <text x="45" y="185" class="chart-value">
+                                25%
+                            </text>
+
+                            <text x="45" y="235" class="chart-value">
+                                0%
+                            </text>
+                                
+                                <!-- Attendance line -->
+                                <polyline
+                                    points="90,<%= week1Y %>,
+                                        250,<%= week2Y %>,
+                                        410,<%= week3Y %>,
+                                        550,<%= week4Y %>"
+                                    class="chart-line"
+                                />
+                                
+                                <!--Points-->
+                                
+                                    <circle
+                                        cx="90"
+                                        cy="<%= week1Y %>"
+                                        r="6"
+                                        class="chart-point"
+                                    />
+                                
+                                    <circle
+                                       cx="250"
+                                       cy="<%= week2Y  %>"
+                                        r="6"
+                                        class="chart-point"
+                                    />
+                                    <circle
+                                        cx="410"
+                                        cy="<%= week3Y %>"
+                                        r="6"
+                                        class="chart-point"
+                                    />
+
+                                    <circle
+                                        cx="550"
+                                        cy="<%= week4Y %>"
+                                        r="6"
+                                        class="chart-point"
+                                    />
+                                        <!-- Dynamic Values -->
+
+                                    <text x="90" y="<%= week1Y - 18 %>" class="chart-value">
+                                        <%= Math.round(week1) %>%
+                                    </text>
+
+                                    <text x="250" y="<%= week2Y - 18 %>" class="chart-value">
+                                        <%= Math.round(week2) %>%
+                                    </text>
+
+                                    <text x="410" y="<%= week3Y - 18 %>" class="chart-value">
+                                        <%= Math.round(week3) %>%
+                                    </text>
+
+                                    <text x="550" y="<%= week4Y - 18 %>" class="chart-value">
+                                        <%= Math.round(week4) %>%
+                                    </text>
 
 
-        <!-- Dashboard Features -->
+                                <!-- Week labels -->
 
-        <div class="cards">
+                                    <text x="90" y="260"
+                                            class="chart-week">
+                                                 Week 1
+                                    </text>
 
-            <a href="#" class="card">
+                                    <text x="250" y="260"
+                                            class="chart-week">
+                                            Week 2
+                                    </text>
 
-                <h3>📅 Attendance</h3>
+                                    <text x="410" y="260"
+                                            class="chart-week">
+                                            Week 3
+                                    </text>
 
-                <p>
-                    Check today's attendance and
-                    view your attendance history.
-                </p>
+                                    <text x="550" y="260"
+                                            class="chart-week">
+                                            Week 4
+                                    </text>
 
-            </a>
-
-
-            <a href="#" class="card">
-
-                <h3>🏖 Leave</h3>
-
-                <p>
-                    Apply for leave and view
-                    your leave history.
-                </p>
-
-            </a>
-
-
-            <a href="#" class="card">
-
-                <h3>📝 Permission</h3>
-
-                <p>
-                    Apply for permission and
-                    check permission status.
-                </p>
-
-            </a>
-
-
-            <a href="#" class="card">
-
-                <h3>👤 My Profile</h3>
-
-                <p>
-                    View and update your
-                    employee profile.
-                </p>
-
-            </a>
-
-
-            <a href="#" class="card">
-
-                <h3>🔑 Change Password</h3>
-
-                <p>
-                    Change your account password.
-                </p>
-
-            </a>
-
-        </div>
-
+                        </svg>        
+                    </div>
+                </div>
+            </div>        
     </div>
+            
+    <script>
+      function toggleSidebar() {
 
+         const sidebar = document.getElementById("sidebar");
+         const dashboard = document.querySelector(".dashboard");
+
+         sidebar.classList.toggle("open");
+         dashboard.classList.toggle("sidebar-open");
+     }
+    </script>          
 </body>
-
 </html>
